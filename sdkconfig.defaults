@@ -80,3 +80,19 @@ CONFIG_LV_USE_WIN=n
 
 CONFIG_LV_BUILD_EXAMPLES=n
 CONFIG_LV_BUILD_DEMOS=n
+
+# Emote/Vocat assets need filenames longer than the 16-byte default
+# (e.g. battery_connected.eaf), keep enough room for all emote resources.
+CONFIG_MMAP_FILE_NAME_LENGTH=32
+
+# OSTB EchoEar 2ST defaults: "Miao Miao Tong Xue" wake word + real-time interruption.
+# These are project-wide defaults; build.py / config.json select the model per board.
+CONFIG_WAKE_WORD_DISABLED=n
+CONFIG_USE_ESP_WAKE_WORD=n
+CONFIG_USE_CUSTOM_WAKE_WORD=n
+CONFIG_USE_AFE_WAKE_WORD=y
+CONFIG_SR_WN_WN9_MIAOMIAOTONGXUE_TTS=y
+CONFIG_WAKE_WORD_DETECTION_IN_LISTENING=y
+# Device-side AEC enables kListeningModeRealtime so speaking can be
+# interrupted directly by voice (not only by the wake word).
+CONFIG_USE_DEVICE_AEC=y

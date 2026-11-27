@@ -357,6 +357,14 @@ elseif(CONFIG_BOARD_TYPE_ESP_VOCAT)
     set(EMOTE_RESOLUTION "360_360")
     set(ESP_VOCAT_ASSETS_STAGING "${CMAKE_BINARY_DIR}/esp-vocat-assets")
     set(EMOTE_EXTERNAL_PATH "${ESP_VOCAT_ASSETS_STAGING}")
+elseif(CONFIG_BOARD_TYPE_OSTB_ECHOEAR_2ST)
+    set(BOARD_DIR "ostb/echoear-2st")
+    set(BUILTIN_TEXT_FONT font_noto_sans_basic_20_4)
+    set(BUILTIN_ICON_FONT font_material_symbols_20_4)
+    set(DEFAULT_EMOJI_COLLECTION noto-color-emoji_64)
+    set(EMOTE_RESOLUTION "360_360")
+    set(ESP_VOCAT_ASSETS_STAGING "${CMAKE_BINARY_DIR}/ostb-echoear-assets")
+    set(EMOTE_EXTERNAL_PATH "${ESP_VOCAT_ASSETS_STAGING}")
 elseif(CONFIG_BOARD_TYPE_CYBERAI_VOCAT_V2_0)
     set(BOARD_DIR "cyberai/cyber-vocat-v2.0")
     set(BUILTIN_TEXT_FONT font_noto_sans_basic_20_4)
@@ -1322,7 +1330,13 @@ if(NOTO_FONTS_COMPONENT_PATH)
     set(NOTO_FONTS_PATH "${NOTO_FONTS_COMPONENT_PATH}")
 endif()
 
-if(CONFIG_BOARD_TYPE_ESP_VOCAT OR CONFIG_BOARD_TYPE_CYBERAI_VOCAT_V2_0 OR CONFIG_BOARD_TYPE_CYBERAI_VOCAT_V2_1)
+if(CONFIG_BOARD_TYPE_ESP_VOCAT OR CONFIG_BOARD_TYPE_CYBERAI_VOCAT_V2_0 OR CONFIG_BOARD_TYPE_CYBERAI_VOCAT_V2_1
+   OR CONFIG_BOARD_TYPE_OSTB_ECHOEAR_2ST)
+    if(CONFIG_BOARD_TYPE_OSTB_ECHOEAR_2ST)
+        set(EMOTE_BOARD_DIR "ostb/echoear-2st")
+    else()
+        set(EMOTE_BOARD_DIR "espressif/esp-vocat")
+    endif()
     find_component_by_pattern("esp_emote_assets" EMOTE_ASSETS_COMPONENT EMOTE_ASSETS_PATH)
     if(EMOTE_ASSETS_PATH)
         file(REMOVE_RECURSE "${ESP_VOCAT_ASSETS_STAGING}")
@@ -1334,19 +1348,19 @@ if(CONFIG_BOARD_TYPE_ESP_VOCAT OR CONFIG_BOARD_TYPE_CYBERAI_VOCAT_V2_0 OR CONFIG
         file(MAKE_DIRECTORY "${ESP_VOCAT_ASSETS_STAGING}/emoji_large")
         file(COPY "${EMOTE_ASSETS_PATH}/emoji_large/" DESTINATION "${ESP_VOCAT_ASSETS_STAGING}/emoji_large")
         file(COPY "${EMOTE_ASSETS_PATH}/360_360/layout.json" DESTINATION "${ESP_VOCAT_ASSETS_STAGING}/360_360")
-        file(COPY "${CMAKE_CURRENT_SOURCE_DIR}/boards/espressif/esp-vocat/assets/360_360/emote.json"
+        file(COPY "${CMAKE_CURRENT_SOURCE_DIR}/boards/${EMOTE_BOARD_DIR}/assets/360_360/emote.json"
              DESTINATION "${ESP_VOCAT_ASSETS_STAGING}/360_360")
-        file(COPY "${CMAKE_CURRENT_SOURCE_DIR}/boards/espressif/esp-vocat/emoji/low_battery.eaf"
+        file(COPY "${CMAKE_CURRENT_SOURCE_DIR}/boards/${EMOTE_BOARD_DIR}/emoji/low_battery.eaf"
              DESTINATION "${ESP_VOCAT_ASSETS_STAGING}/emoji_large")
-        file(COPY "${CMAKE_CURRENT_SOURCE_DIR}/boards/espressif/esp-vocat/emoji/battery_connected.eaf"
+        file(COPY "${CMAKE_CURRENT_SOURCE_DIR}/boards/${EMOTE_BOARD_DIR}/emoji/battery_connected.eaf"
              DESTINATION "${ESP_VOCAT_ASSETS_STAGING}/emoji_large")
         set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
-            "${CMAKE_CURRENT_SOURCE_DIR}/boards/espressif/esp-vocat/assets/360_360/emote.json"
-            "${CMAKE_CURRENT_SOURCE_DIR}/boards/espressif/esp-vocat/emoji/low_battery.eaf"
-            "${CMAKE_CURRENT_SOURCE_DIR}/boards/espressif/esp-vocat/emoji/battery_connected.eaf"
+            "${CMAKE_CURRENT_SOURCE_DIR}/boards/${EMOTE_BOARD_DIR}/assets/360_360/emote.json"
+            "${CMAKE_CURRENT_SOURCE_DIR}/boards/${EMOTE_BOARD_DIR}/emoji/low_battery.eaf"
+            "${CMAKE_CURRENT_SOURCE_DIR}/boards/${EMOTE_BOARD_DIR}/emoji/battery_connected.eaf"
         )
     else()
-        message(WARNING "esp_emote_assets component not found; ESP-VoCat custom emotes will be skipped")
+        message(WARNING "esp_emote_assets component not found; custom emotes will be skipped")
     endif()
 endif()
 
