@@ -22,6 +22,7 @@
 #include <esp_sleep.h>
 
 #include <driver/i2c_master.h>
+#include <driver/rtc_io.h>
 #include <esp_lcd_panel_io.h>
 #include <esp_lcd_panel_ops.h>
 #include <esp_lcd_st77916.h>
@@ -530,7 +531,13 @@ private:
             if (backlight_) {
                 backlight_->SetBrightness(0);
             }
-            esp_sleep_enable_ext0_wakeup(BOOT_BUTTON_GPIO, 0);  // BOOT pressed = low
+            // BOOT button wakes the device on press (active low). Enable the
+            // RTC internal pull-up and disable the pull-down so the pin cannot
+            // float low during deep sleep - otherwise the ext0 wakeup fires
+            // immediately and the device reboots right after shutting down.
+            ESP_ERROR_CHECK(esp_sleep_enable_ext0_wakeup(BOOT_BUTTON_GPIO, 0));
+            ESP_ERROR_CHECK(rtc_gpio_pullup_en(BOOT_BUTTON_GPIO));
+            ESP_ERROR_CHECK(rtc_gpio_pulldown_dis(BOOT_BUTTON_GPIO));
             esp_deep_sleep_start();
         });
         power_save_timer_->SetEnabled(true);
