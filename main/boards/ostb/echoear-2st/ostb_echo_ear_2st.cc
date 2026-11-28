@@ -19,6 +19,7 @@
 
 #include <esp_log.h>
 #include <esp_system.h>
+#include <esp_sleep.h>
 
 #include <driver/i2c_master.h>
 #include <esp_lcd_panel_io.h>
@@ -350,7 +351,6 @@ private:
     Display* display_ = nullptr;
     PwmBacklight* backlight_ = nullptr;
     PowerSaveTimer* power_save_timer_ = nullptr;
-    esp_timer_handle_t activity_timer_ = nullptr;
     AdcBatteryMonitor* battery_monitor_ = nullptr;
 
     void InitializeBatteryMonitor() {
@@ -496,11 +496,14 @@ private:
     }
 
     void InitializePowerSaveTimer() {
-        // cpu_max_freq = -1 keeps CPU frequency and wake word untouched; only the
-        // screen is turned off after 30 s of idle, and restored on activity.
-        power_save_timer_ = new PowerSaveTimer(-1, 30, -1);
+        // The constructor values are only DEFAULTS: PowerSaveTimer::ApplySettings()
+        // overrides them at runtime from the web portal's sleep_mode /
+        // sleep_dim_min / sleep_off_min settings, so "screen off" and "auto power
+        // off" are fully user-configurable. cpu_max_freq = -1 leaves CPU freq and
+        // wake word untouched (we only gate the display + deep sleep).
+        power_save_timer_ = new PowerSaveTimer(-1, 60, 300);
         power_save_timer_->OnEnterSleepMode([this]() {
-            ESP_LOGI(TAG, "Idle 30s: screen off");
+            ESP_LOGI(TAG, "Power save: screen off");
             if (display_) {
                 display_->SetPowerSaveMode(true);
             }
@@ -509,7 +512,7 @@ private:
             }
         });
         power_save_timer_->OnExitSleepMode([this]() {
-            ESP_LOGI(TAG, "Activity: screen on");
+            ESP_LOGI(TAG, "Power save: screen on");
             if (display_) {
                 display_->SetPowerSaveMode(false);
             }
@@ -517,24 +520,20 @@ private:
                 backlight_->RestoreBrightness();
             }
         });
+        power_save_timer_->OnShutdownRequest([this]() {
+            // No external power-control GPIO on this board. Deep sleep draws
+            // near-zero current; the BOOT button (GPIO0) wakes it on press.
+            ESP_LOGI(TAG, "Power save: shutdown -> deep sleep");
+            if (display_) {
+                display_->SetPowerSaveMode(true);
+            }
+            if (backlight_) {
+                backlight_->SetBrightness(0);
+            }
+            esp_sleep_enable_ext0_wakeup(BOOT_BUTTON_GPIO, 0);  // BOOT pressed = low
+            esp_deep_sleep_start();
+        });
         power_save_timer_->SetEnabled(true);
-
-        // Voice wake-up does not go through the touch/button callbacks, so poll
-        // the device state and restore the screen as soon as it leaves idle.
-        const esp_timer_create_args_t activity_timer_args = {
-            .callback = [](void* arg) {
-                auto* self = static_cast<EspS3Cat*>(arg);
-                if (Application::GetInstance().GetDeviceState() != kDeviceStateIdle) {
-                    self->WakeDisplay();
-                }
-            },
-            .arg = this,
-            .dispatch_method = ESP_TIMER_TASK,
-            .name = "display_activity",
-            .skip_unhandled_events = true,
-        };
-        ESP_ERROR_CHECK(esp_timer_create(&activity_timer_args, &activity_timer_));
-        ESP_ERROR_CHECK(esp_timer_start_periodic(activity_timer_, 500 * 1000));
     }
 
 public:
@@ -551,6 +550,16 @@ public:
     // Called from touch ISR task / button callback to cancel the idle countdown.
     void WakeDisplay() {
         if (power_save_timer_) {
+            power_save_timer_->WakeUp();
+        }
+    }
+
+    // Application calls this on every state change (wake word, listening,
+    // speaking, etc.). Reset the idle countdown whenever the device becomes
+    // active so the configurable screen-off / power-off timers start fresh.
+    virtual void SetPowerSaveLevel(PowerSaveLevel level) override {
+        WifiBoard::SetPowerSaveLevel(level);
+        if (level == PowerSaveLevel::PERFORMANCE && power_save_timer_) {
             power_save_timer_->WakeUp();
         }
     }
